@@ -1,0 +1,36 @@
+default: test
+
+# 企业微信机器人 Webhook（run.py 结束时推送 Allure 摘要）。可用环境变量 WECHAT_WORK_WEBHOOK_URL 覆盖。
+wechat_work_webhook_url: "https://qyapi.weixin.qq.com/cgi-bin/webhook/send?key=33c62862-cc47-4967-842c-84ff2c4978f9"
+
+# 可选：历史报告入口链接（如云盘/CI 归档页）。可用环境变量 WECHAT_WORK_HISTORY_REPORT_URL 覆盖；留空则群内仅提示未配置。
+wechat_work_history_report_url: ""
+
+# Allure 报告预览：`0.0.0.0` 时同局域网可访问（需放行防火墙）。也可用环境变量 ALLURE_REPORT_BIND_HOST。
+allure_report_bind_host: "0.0.0.0"
+# 预览端口：不配置则每次随机端口（推荐）。如需固定端口，可设置数值或用环境变量 ALLURE_REPORT_HTTP_PORT 覆盖。
+allure_report_http_port: ""
+# 同事浏览器里应使用的局域网 IP（自动探测不准时配置）。环境变量 ALLURE_REPORT_LAN_HOST 可覆盖。
+allure_report_lan_host: "192.168.1.138"
+
+envs:
+  dev:
+    base_url: "https://dev.example.com"
+    username: "dev_user"
+    password: "dev_password"
+    timeout: 10000
+    headless: true
+
+  test:
+    base_url: "https://test.example.com"
+    username: "test_user"
+    password: "test_password"
+    timeout: 10000
+    headless: false
+
+  staging:
+    base_url: "https://staging.example.com"
+    username: "staging_user"
+    password: "staging_password"
+    timeout: 15000
+    headless: true
