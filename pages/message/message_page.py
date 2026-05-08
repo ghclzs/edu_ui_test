@@ -1,3 +1,9 @@
+"""消息管理页面对象模块。
+
+封装消息管理页的所有元素定位和操作方法，包括左侧菜单跳转、
+消息列表断言、聊天消息发送与验证、在线简历查看与关闭等。
+"""
+
 from __future__ import annotations
 
 from playwright.sync_api import Page
@@ -8,27 +14,46 @@ from core.base_page import BasePage
 from utils.logger import get_logger
 
 
+# 模块级 logger，用于记录消息管理页的操作日志。
 logger = get_logger(__name__)
 
 
 class MessagePage(BasePage):
-    """消息管理页面对象，封装左侧菜单跳转和消息列表断言。"""
+    """消息管理页面对象，封装左侧菜单跳转和消息列表断言。
 
-    TOKEN_STORAGE_KEY = "yushun-token"
-    MESSAGE_MANAGEMENT_MENU = "消息管理"
-    MESSAGE_MANAGEMENT_MENU_LINK = "span[alt='/message-manage/communicate']"
-    MESSAGE_CONTENT = "#avue-view .communicate-main"
-    MESSAGE_LIST = "#avue-view .communicate-nav li"
-    MESSAGE_TAB_WRAP = "#avue-view .tab-wrap"
-    FULLSCREEN_LOADING = ".el-loading-mask.is-fullscreen"
-    CHAT_INPUT = ".input-wrap textarea[placeholder='和Ta聊一聊']"
-    SEND_BUTTON = ".input-wrap button:has-text('发送')"
-    CHAT_MESSAGE_CONTENT = ".communicate-wrap .chat-content"
-    WRITTEN_MESSAGES = ".communicate-wrap .written-message"
-    ONLINE_RESUME_BUTTON = ".person-wrap .button.zx"
-    ONLINE_RESUME_OVERLAY = ".el-overlay:visible"
-    ONLINE_RESUME_CONTENT = ".el-overlay:visible .el-dialog__body .infomation"
-    ONLINE_RESUME_CLOSE_BUTTON = "a.close"
+    主要功能：
+    - 点击左侧菜单进入消息管理
+    - 断言消息列表和“沟通中”tab 展示
+    - 发送聊天消息并验证最新消息内容
+    - 打开/关闭在线简历弹窗
+    """
+
+    # ---- 登录状态标识 ----
+    TOKEN_STORAGE_KEY = "yushun-token"  # localStorage 中存储业务 token 的 key
+
+    # ---- 左侧菜单元素 ----
+    MESSAGE_MANAGEMENT_MENU = "消息管理"  # 菜单文本
+    MESSAGE_MANAGEMENT_MENU_LINK = "span[alt='/message-manage/communicate']"  # 菜单链接元素
+
+    # ---- 消息列表区域元素 ----
+    MESSAGE_CONTENT = "#avue-view .communicate-main"  # 消息主内容区
+    MESSAGE_LIST = "#avue-view .communicate-nav li"  # 消息列表项
+    MESSAGE_TAB_WRAP = "#avue-view .tab-wrap"  # 消息 tab 区域（沟通中、已沟通等）
+
+    # ---- loading 遮罩 ----
+    FULLSCREEN_LOADING = ".el-loading-mask.is-fullscreen"  # 全屏 loading 遮罩（需等待消失后才能操作）
+
+    # ---- 聊天区域元素 ----
+    CHAT_INPUT = ".input-wrap textarea[placeholder='和Ta聊一聊']"  # 聊天输入框
+    SEND_BUTTON = ".input-wrap button:has-text('发送')"  # 发送按钮
+    CHAT_MESSAGE_CONTENT = ".communicate-wrap .chat-content"  # 聊天内容区
+    WRITTEN_MESSAGES = ".communicate-wrap .written-message"  # 已发送的消息项（用于断言最新消息）
+
+    # ---- 在线简历弹窗元素 ----
+    ONLINE_RESUME_BUTTON = ".person-wrap .button.zx"  # 在线简历按钮
+    ONLINE_RESUME_OVERLAY = ".el-overlay:visible"  # 弹窗遮罩层
+    ONLINE_RESUME_CONTENT = ".el-overlay:visible .el-dialog__body .infomation"  # 简历内容区
+    ONLINE_RESUME_CLOSE_BUTTON = "a.close"  # 简历弹窗关闭按钮（自定义样式，非 el-dialog 默认）
 
     def __init__(self, page: Page):
         """初始化消息管理页面对象。"""

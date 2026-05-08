@@ -1,3 +1,17 @@
+"""测试运行与 Allure 报告生成入口模块。
+
+本模块是项目的主入口（python run.py），主要职责：
+1. 构建并执行 pytest 命令，生成 Allure 原始结果和 JUnit XML
+2. 调用 Allure CLI 生成 HTML 报告
+3. 启动 HTTP 服务预览 Allure 报告（支持局域网访问）
+4. 解析 JUnit XML 统计用例结果，向企业微信机器人推送 markdown 摘要卡片
+
+使用方式：
+    python run.py                  # 运行所有用例并生成 Allure 报告
+    python run.py --env=dev        # 指定运行环境
+    python run.py -k test_login    # 只运行匹配的用例
+"""
+
 from __future__ import annotations
 
 import importlib.util
@@ -23,11 +37,22 @@ from config.settings import ALLURE_REPORT_DIR, ALLURE_RESULTS_DIR, ENV_CONFIG_FI
 from utils.data_loader import load_yaml
 
 
+# 覆盖 pytest.ini 中的 addopts，run.py 只关注 Allure 报告，不生成 pytest-html
 PYTEST_ADDOPTS_FOR_ALLURE = "-ra --strict-markers --strict-config -n auto --dist=loadfile"
 
 
 def main() -> int:
-    """运行默认测试范围，并生成 Allure 测试报告。"""
+    """运行默认测试范围，并生成 Allure 测试报告。
+
+    执行流程：
+    1. 构建并执行 pytest，收集测试结果
+    2. 解析 JUnit XML 统计用例数据
+    3. 生成 Allure HTML 报告并启动 HTTP 预览
+    4. 向企业微信推送测试摘要通知
+
+    Returns:
+        pytest 退出码（0=全部通过，1=部分失败，2=执行异常）。
+    """
     extra_args = sys.argv[1:]
     allure_plugin_available = _is_allure_pytest_available()
     pytest_args = _build_pytest_args(extra_args, allure_plugin_available)
@@ -41,7 +66,15 @@ def main() -> int:
 
 
 def _build_pytest_args(extra_args: list[str], allure_plugin_available: bool) -> list[str]:
-    """构建 pytest 参数，默认运行所有用例并输出 Allure 原始结果。"""
+    """构建 pytest 参数，默认运行所有用例并输出 Allure 原始结果。
+
+    Args:
+        extra_args: 命令行额外传入的参数（如 -k、--env 等）。
+        allure_plugin_available: 当前环境是否安装了 allure-pytest 插件。
+
+    Returns:
+        完整的 pytest 参数列表。
+    """
     args: list[str] = []
     # 覆盖 pytest.ini 中的 pytest-html 配置，run.py 只生成 Allure 测试报告。
     args.extend(["-o", f"addopts={PYTEST_ADDOPTS_FOR_ALLURE}"])
@@ -59,7 +92,14 @@ def _build_pytest_args(extra_args: list[str], allure_plugin_available: bool) -> 
 
 @dataclass(frozen=True)
 class ServedReportURLs:
-    """HTTP 预览 Allure 报告后的访问地址集合。"""
+    """HTTP 预览 Allure 报告后的访问地址集合。
+
+    Attributes:
+        bind_host: HTTP 服务绑定的主机地址（如 '0.0.0.0' 允许局域网访问）。
+        port: HTTP 服务监听端口。
+        local_url: 本机访问 URL（如 http://127.0.0.1:8080/index.html）。
+        lan_url: 局域网访问 URL（如 http://192.168.1.138:8080/index.html），可能为 None。
+    """
 
     bind_host: str
     port: int
@@ -68,7 +108,15 @@ class ServedReportURLs:
 
 
 def _generate_allure_report(results_dir: Path, report_dir: Path) -> ServedReportURLs | None:
-    """调用本机 Allure CLI 生成可打开的 HTML 报告，并拉起 HTTP 预览服务。"""
+    """调用本机 Allure CLI 生成可打开的 HTML 报告，并拉起 HTTP 预览服务。
+
+    Args:
+        results_dir: Allure 原始结果目录。
+        report_dir: Allure HTML 报告输出目录。
+
+    Returns:
+        ServedReportURLs 实例（包含访问地址），CLI 不可用或结果为空时返回 None。
+    """
     if not any(results_dir.iterdir()):
         print("Allure result directory is empty, skip HTML report generation:", results_dir)
         return None
@@ -93,7 +141,17 @@ def _generate_allure_report(results_dir: Path, report_dir: Path) -> ServedReport
 
 
 def _print_allure_report_address(report_dir: Path) -> ServedReportURLs:
-    """启动 HTTP 服务并打印 Allure 报告地址（可含局域网访问地址）。"""
+    """启动 HTTP 服务并打印 Allure 报告地址（可含局域网访问地址）。
+
+    自动打开浏览器访问报告，并在控制台打印本机和局域网访问地址。
+    根据绑定地址和网络配置，提供不同的访问提示。
+
+    Args:
+        report_dir: Allure HTML 报告目录。
+
+    Returns:
+        ServedReportURLs 实例。
+    """
     served = _start_report_server(report_dir)
     print("Allure report generated:", report_dir)
     print("Allure report (本机)：", served.local_url)
@@ -111,7 +169,13 @@ def _print_allure_report_address(report_dir: Path) -> ServedReportURLs:
 
 
 def _resolve_allure_report_bind_host() -> str:
-    """Allure HTTP 预览绑定地址：`0.0.0.0` 允许局域网访问。环境变量 ALLURE_REPORT_BIND_HOST 优先。"""
+    """Allure HTTP 预览绑定地址：`0.0.0.0` 允许局域网访问。
+
+    优先级：环境变量 ALLURE_REPORT_BIND_HOST > envs.yaml 根节点 > 默认 '0.0.0.0'。
+
+    Returns:
+        绑定主机地址字符串。
+    """
     env_host = os.environ.get("ALLURE_REPORT_BIND_HOST", "").strip()
     if env_host:
         return env_host
@@ -124,7 +188,13 @@ def _resolve_allure_report_bind_host() -> str:
 
 
 def _resolve_allure_report_lan_host() -> str | None:
-    """同事访问时在链接里展示的主机名或 IP（如 192.168.1.138）。环境变量 ALLURE_REPORT_LAN_HOST 优先。"""
+    """同事访问时在链接里展示的主机名或 IP（如 192.168.1.138）。
+
+    优先级：环境变量 ALLURE_REPORT_LAN_HOST > envs.yaml 根节点 > 自动探测。
+
+    Returns:
+        局域网 IP 字符串，未配置时返回 None。
+    """
     env_h = os.environ.get("ALLURE_REPORT_LAN_HOST", "").strip()
     if env_h:
         return env_h
@@ -137,7 +207,13 @@ def _resolve_allure_report_lan_host() -> str | None:
 
 
 def _resolve_allure_report_http_port() -> int | None:
-    """固定预览端口；未配置返回 None，由系统自动选端口。"""
+    """固定预览端口；未配置返回 None，由系统自动选端口。
+
+    优先级：环境变量 ALLURE_REPORT_HTTP_PORT > envs.yaml 根节点 > None（随机端口）。
+
+    Returns:
+        端口号（1-65535），未配置或无效时返回 None。
+    """
     env_p = os.environ.get("ALLURE_REPORT_HTTP_PORT", "").strip()
     if env_p.isdigit():
         p = int(env_p)
@@ -157,7 +233,14 @@ def _resolve_allure_report_http_port() -> int | None:
 
 
 def _allocate_report_http_port(bind_host: str) -> int:
-    """选用配置的固定端口；若被占用则回退随机端口。"""
+    """选用配置的固定端口；若被占用则回退随机端口。
+
+    Args:
+        bind_host: 绑定的主机地址。
+
+    Returns:
+        可用的端口号。
+    """
     fixed = _resolve_allure_report_http_port()
     if fixed is None:
         return _pick_free_tcp_port(bind_host)
@@ -171,7 +254,14 @@ def _allocate_report_http_port(bind_host: str) -> int:
 
 
 def _guess_lan_ipv4() -> str | None:
-    """推测本机在局域网中被访问时可用的 IPv4（非严谨多网卡场景下取其一）。"""
+    """推测本机在局域网中被访问时可用的 IPv4（非严谨多网卡场景下取其一）。
+
+    先尝试 UDP 连接 8.8.8.8 获取出网 IP，
+    失败则通过 hostname 解析获取本机 IP。
+
+    Returns:
+        局域网 IPv4 字符串，探测失败返回 None。
+    """
     with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as udp:
         try:
             udp.connect(("8.8.8.8", 53))
@@ -192,7 +282,17 @@ def _guess_lan_ipv4() -> str | None:
 
 
 def _start_report_server(report_dir: Path) -> ServedReportURLs:
-    """用 HTTP 提供服务，避免 Allure 在 file:// 下无法加载 JSON。"""
+    """用 HTTP 提供服务，避免 Allure 在 file:// 下无法加载 JSON。
+
+    使用 Python 内置 http.server 模块在后台启动 HTTP 服务，
+    自动检测并打印局域网访问地址。
+
+    Args:
+        report_dir: Allure HTML 报告目录。
+
+    Returns:
+        ServedReportURLs 实例（包含本机和局域网访问地址）。
+    """
     bind_host = _resolve_allure_report_bind_host()
     port = _allocate_report_http_port(bind_host)
     subprocess.Popen(
@@ -214,24 +314,52 @@ def _start_report_server(report_dir: Path) -> ServedReportURLs:
 
 
 def _pick_free_tcp_port(bind_host: str) -> int:
-    """在即将用于 http.server 的 bind 地址上选一个可用端口。"""
+    """在即将用于 http.server 的 bind 地址上选一个可用端口。
+
+    Args:
+        bind_host: 绑定的主机地址。
+
+    Returns:
+        可用的端口号。
+    """
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
         sock.bind((bind_host, 0))
         return int(sock.getsockname()[1])
 
 
 def _is_allure_pytest_available() -> bool:
-    """判断当前 Python 环境是否安装了 allure-pytest 插件。"""
+    """判断当前 Python 环境是否安装了 allure-pytest 插件。
+
+    Returns:
+        True 表示已安装，False 表示未安装。
+    """
     return importlib.util.find_spec("allure_pytest") is not None
 
 
 def _has_option(args: list[str], option_name: str) -> bool:
-    """判断命令行中是否已显式传入某个 pytest 参数。"""
+    """判断命令行中是否已显式传入某个 pytest 参数。
+
+    同时匹配 ``--option`` 和 ``--option=value`` 两种格式。
+
+    Args:
+        args: 命令行参数列表。
+        option_name: 参数名（如 '--alluredir'）。
+
+    Returns:
+        True 表示已传入。
+    """
     return any(arg == option_name or arg.startswith(f"{option_name}=") for arg in args)
 
 
 def _has_junit_xml_option(args: list[str]) -> bool:
-    """判断是否已传入 junit-xml 路径，避免重复追加。"""
+    """判断是否已传入 junit-xml 路径，避免重复追加。
+
+    Args:
+        args: 命令行参数列表。
+
+    Returns:
+        True 表示已传入 junit-xml 相关参数。
+    """
     for arg in args:
         if arg.startswith("--junitxml=") or arg.startswith("--junit-xml="):
             return True
@@ -242,7 +370,15 @@ def _has_junit_xml_option(args: list[str]) -> bool:
 
 @dataclass(frozen=True)
 class TestRunStats:
-    """从 pytest junit 解析出的用例统计。"""
+    """从 pytest junit 解析出的用例统计。
+
+    Attributes:
+        total: 总用例数。
+        passed: 通过数。
+        failed: 失败数。
+        errors: 异常数。
+        skipped: 跳过数。
+    """
 
     total: int
     passed: int
@@ -252,17 +388,26 @@ class TestRunStats:
 
     @property
     def pass_rate_percent(self) -> float:
+        """通过率百分比，保留一位小数。无用例时返回 0.0。"""
         if self.total <= 0:
             return 0.0
         return round(100.0 * self.passed / self.total, 1)
 
     @property
     def failed_or_error(self) -> int:
+        """失败与异常用例数之和。"""
         return self.failed + self.errors
 
 
 def _load_test_stats(junit_path: Path) -> TestRunStats:
-    """解析 pytest 生成的 JUnit XML，汇总用例数。"""
+    """解析 pytest 生成的 JUnit XML，汇总用例数。
+
+    Args:
+        junit_path: JUnit XML 文件路径。
+
+    Returns:
+        TestRunStats 实例。文件不存在或解析失败时所有值为 0。
+    """
     if not junit_path.exists():
         return TestRunStats(0, 0, 0, 0, 0)
     try:
@@ -291,7 +436,11 @@ def _load_test_stats(junit_path: Path) -> TestRunStats:
 
 
 def _resolve_wechat_work_webhook_url() -> str:
-    """优先读取环境变量 WECHAT_WORK_WEBHOOK_URL，其次读取 envs.yaml 根节点的 wechat_work_webhook_url。"""
+    """优先读取环境变量 WECHAT_WORK_WEBHOOK_URL，其次读取 envs.yaml 根节点的 wechat_work_webhook_url。
+
+    Returns:
+        企业微信机器人 Webhook URL，未配置时返回空字符串。
+    """
     env_url = os.environ.get("WECHAT_WORK_WEBHOOK_URL", "").strip()
     if env_url:
         return env_url
@@ -303,7 +452,11 @@ def _resolve_wechat_work_webhook_url() -> str:
 
 
 def _resolve_wechat_work_history_url() -> str:
-    """历史报告链接：环境变量优先，其次 envs.yaml 根节点 wechat_work_history_report_url。"""
+    """历史报告链接：环境变量优先，其次 envs.yaml 根节点 wechat_work_history_report_url。
+
+    Returns:
+        历史报告 URL，未配置时返回空字符串。
+    """
     env_url = os.environ.get("WECHAT_WORK_HISTORY_REPORT_URL", "").strip()
     if env_url:
         return env_url
@@ -320,7 +473,24 @@ def _build_wechat_markdown_report(
     report_dir: Path,
     served: ServedReportURLs | None,
 ) -> str:
-    """按示例图排版企业微信 markdown（支持 color 与超链接）。"""
+    """按示例图排版企业微信 markdown（支持 color 与超链接）。
+
+    包含内容：
+    - 测试结果标题（通过/失败图标）
+    - 用例统计（总数、通过率、各类别数量）
+    - 执行时间和报告目录
+    - Allure 报告在线访问链接
+    - 历史报告链接
+
+    Args:
+        exit_code: pytest 退出码。
+        stats: 用例统计数据。
+        report_dir: Allure 报告目录。
+        served: HTTP 预览地址信息，可能为 None。
+
+    Returns:
+        企业微信 markdown 格式的报告文本。
+    """
     ts = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
     # 有失败用例或 pytest 非 0 退出时展示失败头图
     header_bad = (stats.failed_or_error > 0) or (exit_code != 0)
@@ -394,7 +564,16 @@ def _notify_wechat_work_allure_summary(
     report_dir: Path,
     served: ServedReportURLs | None,
 ) -> None:
-    """测试与 Allure 流程结束后，向企业微信机器人推送与示例图一致的 markdown 卡片。"""
+    """测试与 Allure 流程结束后，向企业微信机器人推送 markdown 摘要卡片。
+
+    仅在配置了 Webhook URL 时发送通知，未配置时跳过并打印提示。
+
+    Args:
+        exit_code: pytest 退出码。
+        stats: 用例统计数据。
+        report_dir: Allure 报告目录。
+        served: HTTP 预览地址信息，可能为 None。
+    """
     webhook_url = _resolve_wechat_work_webhook_url()
     if not webhook_url:
         print("WeChat Work webhook URL not configured, skip notification.")

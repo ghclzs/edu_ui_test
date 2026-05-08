@@ -1,3 +1,4 @@
+# 默认运行环境，未指定 --env 时使用
 default: test
 
 # 企业微信机器人 Webhook（run.py 结束时推送 Allure 摘要）。可用环境变量 WECHAT_WORK_WEBHOOK_URL 覆盖。
@@ -13,7 +14,10 @@ allure_report_http_port: ""
 # 同事浏览器里应使用的局域网 IP（自动探测不准时配置）。环境变量 ALLURE_REPORT_LAN_HOST 可覆盖。
 allure_report_lan_host: "192.168.1.138"
 
+# ---- 环境配置 ----
+# 每个环境包含 base_url、username、password、timeout（毫秒）、headless（是否无头模式）
 envs:
+  # 开发环境
   dev:
     base_url: "https://dev.example.com"
     username: "dev_user"
@@ -21,16 +25,18 @@ envs:
     timeout: 10000
     headless: true
 
+  # 测试环境（默认环境）
   test:
     base_url: "https://test.example.com"
     username: "test_user"
     password: "test_password"
     timeout: 10000
-    headless: false
+    headless: false      # 测试环境默认有头模式，方便调试
 
+  # 预发布环境
   staging:
     base_url: "https://staging.example.com"
     username: "staging_user"
     password: "staging_password"
-    timeout: 15000
+    timeout: 15000       # 预发布环境网络可能较慢，超时设为 15 秒
     headless: true

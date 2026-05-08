@@ -1,3 +1,9 @@
+"""职位管理页面对象模块。
+
+封装职位管理页的所有元素定位和操作方法，包括职位发布、列表搜索、
+状态 tab 切换、职位详情查看，以及各种弹窗处理（薪资提示、未完成草稿等）。
+"""
+
 from __future__ import annotations
 
 from datetime import date
@@ -14,23 +20,42 @@ from core.base_page import BasePage
 from utils.logger import get_logger
 
 
+# 模块级 logger，用于记录职位管理页的操作日志。
 logger = get_logger(__name__)
 
 
 class PositionPage(BasePage):
-    """职位管理页面对象，封装职位发布、列表搜索、状态 tab 切换和相关弹窗处理。"""
+    """职位管理页面对象，封装职位发布、列表搜索、状态 tab 切换和相关弹窗处理。
 
-    URL = "/position/post-position"
+    主要功能：
+    - 发布职位（填写表单并提交）
+    - 按条件搜索职位列表
+    - 切换职位状态 tab（招聘中、审核中、审核失败、已下架、已关闭）
+    - 查看职位详情弹窗
+    - 处理未完成草稿弹窗和薪资提示弹窗
+    """
 
-    TOKEN_STORAGE_KEY = "yushun-token"
-    PUBLISH_POSITION_ENTRY = "text=发布职位"
-    POSITION_LIST_SEARCH = ".seek-module"
-    POSITION_LIST_ITEMS = ".word-position-item"
-    POSITION_STATUS_TAB_NAV = ".word-cut-nav"
-    POSITION_DETAIL_DIALOG = ".position-detail-dialog"
-    UNFINISHED_POSITION_DIALOG = ".el-overlay:visible .el-dialog.custom-dialog-c"
-    UNFINISHED_POSITION_DIALOG_BUTTON = ".el-dialog__footer .dialog-footer button"
-    RESTART_EDIT_BUTTON_TEXT = "重新编辑"
+    # ---- 页面路由 ----
+    URL = "/position/post-position"  # 职位管理首页相对路径
+
+    # ---- 登录状态标识 ----
+    TOKEN_STORAGE_KEY = "yushun-token"  # localStorage 中存储业务 token 的 key
+
+    # ---- 首页入口元素 ----
+    PUBLISH_POSITION_ENTRY = "text=发布职位"  # 发布职位入口按钮
+
+    # ---- 职位列表区域元素 ----
+    POSITION_LIST_SEARCH = ".seek-module"  # 搜索筛选区域
+    POSITION_LIST_ITEMS = ".word-position-item"  # 职位列表项
+    POSITION_STATUS_TAB_NAV = ".word-cut-nav"  # 状态 tab 导航栏
+
+    # ---- 职位详情弹窗元素 ----
+    POSITION_DETAIL_DIALOG = ".position-detail-dialog"  # 职位详情弹窗
+
+    # ---- 未完成职位草稿弹窗元素 ----
+    UNFINISHED_POSITION_DIALOG = ".el-overlay:visible .el-dialog.custom-dialog-c"  # 草稿提示弹窗
+    UNFINISHED_POSITION_DIALOG_BUTTON = ".el-dialog__footer .dialog-footer button"  # 弹窗底部按钮
+    RESTART_EDIT_BUTTON_TEXT = "重新编辑"  # 重新编辑按钮文本
 
     def __init__(self, page: Page):
         """初始化职位管理页面对象。"""

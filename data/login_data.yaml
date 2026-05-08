@@ -1,34 +1,39 @@
+# 账密登录有效用户（当前项目主要使用手机号登录，此配置备用）
 valid_user:
   username: "test_user"
   password: "test_password"
 
+# 手机号验证码登录用户配置
 phone_code_user:
-  url: "https://zp-dev.groupyushun.com:8553/login"
-  phone: "19521275178"
-  expected_name: "曹勇"
-  expected_company: "大连万达集团股份有限公司"
+  url: "https://zp-dev.groupyushun.com:8553/login"  # 登录页完整 URL
+  phone: "19521275178"                             # 测试手机号
+  expected_name: "曹勇"                           # 登录后期望显示的用户姓名
+  expected_company: "大连万达集团股份有限公司"        # 登录后期望显示的用户公司
 
+# 发布职位表单数据
 publish_position:
-  url: "https://zp-dev.groupyushun.com:8553/position/post-position"
-  title_prefix: "高中数学老师"
+  url: "https://zp-dev.groupyushun.com:8553/position/post-position"  # 职位管理页 URL
+  title_prefix: "高中数学老师"       # 职位标题前缀（后拼接时间戳生成唯一标题）
   description: "【岗位职责】 1、负责学员课程安排与跟进，开展幼少儿益智思维小班直播课程授课； 2、定期与家长沟通学员学习情况，反馈学习状态； 3、激发学生学习兴趣，培养良好学习习惯和积极学习心态。【任职要求】： 1、本科及以上学历，专业不限； 2、具备优秀的语言表达能力和课堂感染力，教学风格生动有趣，善于互动引导和启发式教学（有1年以上幼儿益智教学经验者优先）； 3、热爱教育事业，具有良好的职业素养和服务意识，愿意长期从事幼儿教育工作； 4、了解益智课程体系，普通话标准，性格开朗活泼，富有爱心和耐心，喜爱与儿童相处。 【薪资福利】 1、薪资构成：课时费+绩效奖金，综合月薪8000-12000元 2、法定保障：入职即缴纳五险一金，享受带薪年假、病假、婚假、产假、陪产假、哺乳假等法定假期 3、弹性工作：灵活安排工作时间 4、培训发展：提供入职带薪培训、在岗技能提升及外部培训机会 5、生日福利：月度生日派对+专属生日礼物+惊喜活动奖品 6、团队建设：年度团建活动+日常文体活动（下午茶、周五运动日、年会等） 7、节日礼遇：传统节日礼品+主题活动+节日庆祝派对 8、健康管理：员工身心健康计划（健康体检）"
-  recruit_days: 30
-  settlement_min_label: "8K"
-  settlement_max_label: "12K"
+  recruit_days: 30                  # 招聘天数（从今天开始计算结束日期）
+  settlement_min_label: "8K"        # 最低薪资选项文本
+  settlement_max_label: "12K"       # 最高薪资选项文本
 
+# 职位列表搜索筛选条件
 position_search:
-  keyword: "高中语文老师"
-  work_nature: "社招全职"
-  work_category: "教学"
-  position_type: "语文老师"
+  keyword: "高中语文老师"    # 搜索关键字
+  work_nature: "社招全职"    # 工作性质筛选
+  work_category: "教学"      # 工作类别筛选
+  position_type: "语文老师"  # 职位类型筛选
 
+# 账密登录异常用户用例（当前项目主要使用手机号登录，此配置备用）
 invalid_users:
-  - username: ""
+  - username: ""               # 空用户名
     password: "test_password"
-    expected: "请输入用户名"
+    expected: "请输入用户名"   # 期望的错误提示
   - username: "test_user"
-    password: ""
+    password: ""               # 空密码
     expected: "请输入密码"
-  - username: "wrong_user"
-    password: "wrong_password"
+  - username: "wrong_user"     # 错误用户名
+    password: "wrong_password" # 错误密码
     expected: "用户名或密码错误"
